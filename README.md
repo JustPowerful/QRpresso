@@ -1,42 +1,109 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/images/white_qrpresso.png" />
+    <img src="assets/images/black_qrpresso.png" alt="QRpresso logo" width="120" />
+  </picture>
+  <h1>QRpresso</h1>
+  <p>Event ticketing for clubs, from sign-up to QR check-in at the door.</p>
+</div>
 
-## Getting Started
+QRpresso lets clubs publish events, manage who is coming and check people in with a phone or laptop camera. Attendees get a PDF ticket with a QR code by email.
 
-First, run the development server:
+<!-- Screenshots: save the images in assets/screenshots, then remove these comment marks.
+| Event page | PDF ticket | Check-in |
+| --- | --- | --- |
+| ![Event page](assets/screenshots/event.png) | ![PDF ticket](assets/screenshots/ticket.png) | ![Check-in scanner](assets/screenshots/check-in.png) |
+-->
+
+## Features
+
+**For attendees**
+
+- Discover, search and join clubs
+- RSVP to free events, or request a ticket for paid ones
+- Receive a PDF ticket with a QR code by email
+
+**For organizers**
+
+- Create free or paid events, with an optional attendee limit
+- Review ticket requests and issue the ticket once payment is confirmed
+- See who holds a ticket and who has checked in
+- Scan tickets in the browser, with clear warnings for tickets that are unknown, already used or for another event
+
+Payments are collected outside the app: an organizer marks a request as paid, and the ticket is then issued.
+
+## How it works
+
+1. An attendee RSVPs to a free event, or an organizer marks their paid request as paid.
+2. The server creates the ticket, generates the PDF and emails it.
+3. At the door, an organizer scans the QR code, and the server validates the ticket and records the check-in.
+
+## Technical highlights
+
+- **No overselling:** RSVPs and ticket requests take a PostgreSQL advisory lock per event, so simultaneous requests can't pass the attendee limit.
+- **One check-in per ticket:** the update only succeeds if the ticket hasn't been used, even if two devices scan it at once.
+- **Permissions on the server:** ticket and event management is checked against the user's role in the club.
+- **Private image storage:** images live in a private MinIO bucket and are served through the app. Uploads are limited to 5 MB and checked by file signature.
+- **End-to-end types:** tRPC, Zod and Prisma share types from the database to the UI.
+
+## Tech stack
+
+| Area | Tools |
+| --- | --- |
+| App | Next.js 16, React 19, TypeScript, Tailwind CSS 4 |
+| API | tRPC, TanStack Query, Zod |
+| Data | PostgreSQL, Prisma 7 |
+| Authentication | Better Auth (email and password) |
+| Tickets | PDFKit, qrcode, ZXing, Nodemailer |
+| Storage and deployment | MinIO, Docker |
+
+## Run it locally
+
+You need Node.js, pnpm and Docker.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+git clone https://github.com/JustPowerful/QRpresso.git
+cd QRpresso
+pnpm install
+cp .example.env .env
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Edit `.env` before you continue: set `BETTER_AUTH_SECRET` to a long random string and add your SMTP details. Then run:
 
-## Image storage
+```bash
+docker compose -f dev.compose.yml up -d
+pnpm db:migrate
+pnpm db:generate
+pnpm dev
+```
 
-Club profile images, cover images, and event thumbnails are stored in MinIO. Configure `MINIO_ROOT_USER` and `MINIO_ROOT_PASSWORD` in `.env`; the app uses `http://localhost:9000` and creates the `ai-hub-media` bucket by default. Set `MINIO_ENDPOINT` and `MINIO_BUCKET` to override those defaults. The application serves stored images through its own `/api/media` route, so the bucket can remain private.
+Open [http://localhost:3000](http://localhost:3000) and create an account.
 
-Ticket emails are sent over SMTP with a PDF ticket attachment. Configure `MAIL_HOST`, `MAIL_PORT`, and `MAIL_FROM` in `.env`; set `MAIL_USER` and `MAIL_PASSWORD` when your SMTP provider requires authentication. Set `MAIL_SECURE=true` for implicit TLS (commonly port 465); otherwise the default port is 587 with STARTTLS.
+### Environment variables
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Variable | Purpose |
+| --- | --- |
+| `DATABASE_URL` | PostgreSQL connection string |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Database container settings |
+| `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` | Authentication secret and app URL |
+| `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`, `MINIO_ENDPOINT` | Image storage |
+| `MINIO_BUCKET` | Optional bucket name, `ai-hub-media` by default |
+| `MAIL_HOST`, `MAIL_PORT`, `MAIL_FROM` | Mail server for sending tickets |
+| `MAIL_USER`, `MAIL_PASSWORD` | Mail login, if your server needs one |
+| `MAIL_SECURE` | `true` for implicit TLS, usually on port 465 |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Project structure
 
-## Learn More
+```text
+app/          Pages and API routes
+components/   Interface components
+lib/          Authentication, storage, email and PDF tickets
+prisma/       Database schema and migrations
+trpc/         API routers for clubs, events and tickets
+```
 
-To learn more about Next.js, take a look at the following resources:
+## Author
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Built by **Ahmed Amine Doudech**, full-stack developer in Tunisia.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+[Portfolio](https://www.doudech.com) · [GitHub](https://github.com/JustPowerful)
